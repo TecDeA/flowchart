@@ -18,7 +18,7 @@
      del directorio donde reside el archivo).
    ===================================================================== */
 
-const VERSION = '1.0.0';
+const VERSION = '1.2.0';
 const APP_CACHE  = `flowstudio-app-${VERSION}`;   // shell de la aplicación
 const CDN_CACHE  = `flowstudio-cdn-${VERSION}`;   // Tailwind CDN + Google Fonts
 const CACHE_PREFIX = 'flowstudio-';
