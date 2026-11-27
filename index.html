@@ -36,22 +36,83 @@
         }
     </script>
     <style>
+        /* ============ RESPONSIVO / MULTIPLATAFORMA ============ */
+        html { -webkit-text-size-adjust: 100%; }
+
+        /* Viewport dinamico: evita que la barra de URL de moviles
+           recorte la app (100dvh > 100vh en moviles) */
+        body { height: 100vh; height: 100dvh; }
+
+        /* Notch / safe areas de iOS y Android */
+        body {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+
+        /* Bloquear pull-to-refresh y bounce del navegador
+           dentro del lienzo (el pan lo gestiona la app) */
+        #canvas-container {
+            overscroll-behavior: none;
+            touch-action: none;
+        }
+        /* Regiones de scroll interno de los paneles */
+        #left-panel, #right-panel, .overflow-y-auto, .overflow-x-auto {
+            overscroll-behavior: contain;
+        }
+
         .canvas-cursor-grab { cursor: grab; }
         .canvas-cursor-grabbing { cursor: grabbing; }
         .node-group { cursor: move; }
         .port-handle:hover { transform: scale(1.3); transform-box: fill-box; transform-origin: center; }
+
+        /* Controles tactiles: objetivo minimo de 40px en pantallas de toque */
+        @media (pointer: coarse) {
+            .toolbar-btn { min-width: 40px; min-height: 40px; }
+        }
+
+        /* Movil estrecho: el zoom se hace con pellizco (gestos) y los
+           botones de zoom no caben; se ocultan para evitar desbordar */
+        @media (max-width: 520px) {
+            #btn-zoom-out, #btn-zoom-in, #btn-fit-view, #zoom-label, .zoom-sep { display: none; }
+        }
+        @media (max-width: 400px) {
+            #btn-toggle-search { display: none; }
+        }
+
+        /* Teclas de atajo del modal de ayuda */
+        .kbd {
+            display: inline-block;
+            padding: 0.1rem 0.45rem;
+            border-radius: 0.4rem;
+            border: 1px solid rgb(203 213 225);          /* slate-300 */
+            border-bottom-width: 2px;
+            background: rgb(248 250 252);                 /* slate-50 */
+            font-size: 0.68rem;
+            font-weight: 600;
+            font-family: inherit;
+            white-space: nowrap;
+            color: rgb(71 85 105);                        /* slate-600 */
+        }
+        .dark .kbd {
+            border-color: rgb(51 65 85);                  /* slate-700 */
+            background: rgb(30 41 59);                    /* slate-800 */
+            color: rgb(203 213 225);                      /* slate-300 */
+        }
+
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
     </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 h-screen w-screen overflow-hidden flex flex-col select-none">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 overflow-hidden flex flex-col select-none w-full max-w-full">
 
     <!-- ==================== BARRA SUPERIOR ==================== -->
     <header class="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between gap-2 z-30 shrink-0 shadow-xs">
         <!-- Izquierda: Marca y botones de paneles en móvil -->
         <div class="flex items-center gap-2">
-            <button id="btn-toggle-left" class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" title="Mostrar formas">
+            <button id="btn-toggle-left" class="lg:hidden toolbar-btn p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" title="Mostrar formas">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
             <div class="flex items-center gap-2.5">
@@ -67,25 +128,25 @@
 
         <!-- Centro: Controles de historial, cuadrícula y zoom -->
         <div class="flex items-center gap-1 sm:gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
-            <button id="btn-undo" class="p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-35 transition" title="Deshacer (Ctrl+Z)" disabled>
+            <button id="btn-undo" class="toolbar-btn p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-35 transition" title="Deshacer (Ctrl+Z)" disabled>
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
             </button>
-            <button id="btn-redo" class="p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-35 transition" title="Rehacer (Ctrl+Y)" disabled>
+            <button id="btn-redo" class="toolbar-btn p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-35 transition" title="Rehacer (Ctrl+Y)" disabled>
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
             </button>
-            <div class="w-px h-5 bg-slate-300 dark:bg-slate-600 mx-0.5"></div>
-            <button id="btn-zoom-out" class="p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="Alejar">
+            <div class="zoom-sep w-px h-5 bg-slate-300 dark:bg-slate-600 mx-0.5"></div>
+            <button id="btn-zoom-out" class="toolbar-btn p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="Alejar">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
             </button>
             <span id="zoom-label" class="text-xs font-semibold w-11 text-center text-slate-700 dark:text-slate-200 select-none">100%</span>
-            <button id="btn-zoom-in" class="p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="Acercar">
+            <button id="btn-zoom-in" class="toolbar-btn p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="Acercar">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             </button>
-            <button id="btn-fit-view" class="p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="Centrar diagrama">
+            <button id="btn-fit-view" class="toolbar-btn p-1.5 sm:p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="Centrar diagrama">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
             </button>
             <div class="w-px h-5 bg-slate-300 dark:bg-slate-600 mx-0.5 hidden sm:block"></div>
-            <button id="btn-auto-layout" class="hidden md:flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Organizar árbol automáticamente">
+            <button id="btn-auto-layout" class="hidden lg:flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Organizar árbol automáticamente">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/></svg>
                 <span>Organizar</span>
             </button>
@@ -98,7 +159,7 @@
         <!-- Derecha: Acciones de archivo, búsqueda y tema -->
         <div class="flex items-center gap-1.5 sm:gap-2">
             <!-- Botón de Búsqueda rápida -->
-            <button id="btn-toggle-search" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Buscar en nodos (Ctrl+F)">
+            <button id="btn-toggle-search" class="toolbar-btn p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Buscar en nodos (Ctrl+F)">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             </button>
 
@@ -131,13 +192,18 @@
             </div>
 
             <!-- Botón Modo Oscuro -->
-            <button id="btn-theme" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Cambiar tema claro/oscuro">
+            <button id="btn-theme" class="toolbar-btn p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Cambiar tema claro/oscuro">
                 <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
                 <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
             </button>
 
+            <!-- Botón Ayuda -->
+            <button id="btn-help" class="toolbar-btn p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Ayuda: primeros pasos (Ctrl+?)">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9.023a3.897 3.897 0 017.068-1.44 3.897 3.897 0 01-1.44 7.068M12 17.25v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </button>
+
             <!-- Botón Propiedades en móvil -->
-            <button id="btn-toggle-right" class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" title="Propiedades">
+            <button id="btn-toggle-right" class="lg:hidden toolbar-btn p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" title="Propiedades">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
             </button>
         </div>
@@ -146,10 +212,15 @@
     <!-- ==================== ÁREA DE TRABAJO PRINCIPAL ==================== -->
     <div class="flex-1 flex overflow-hidden relative">
         <!-- PANEL IZQUIERDO: PALETA DE FORMAS -->
-        <aside id="left-panel" class="w-60 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 absolute lg:static inset-y-0 left-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl lg:shadow-none">
+        <aside id="left-panel" class="w-60 max-w-[85vw] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 absolute lg:static inset-y-0 left-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl lg:shadow-none">
             <div class="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Elementos</h2>
-                <span class="text-[11px] text-slate-400">Clic o arrastra</span>
+                <div class="flex items-center gap-2">
+                    <span class="hidden lg:inline text-[11px] text-slate-400">Clic o arrastra</span>
+                    <button id="btn-close-left" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Cerrar panel">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
             </div>
             <div class="p-3 overflow-y-auto flex-1 space-y-2" id="shape-palette">
                 <!-- Las formas se renderizan dinámicamente -->
@@ -245,7 +316,7 @@
         </aside>
 
         <!-- LIENZO CENTRAL (SVG INTERACTIVO) -->
-        <main id="canvas-container" class="flex-1 relative overflow-hidden bg-slate-50 dark:bg-slate-950 canvas-cursor-grab">
+        <main id="canvas-container" class="flex-1 relative overflow-hidden bg-slate-50 dark:bg-slate-950 canvas-cursor-grab" role="application" aria-label="Lienzo de diagrama de flujo">
             <svg id="flowchart-svg" class="w-full h-full block touch-none">
                 <defs>
                     <!-- Patrón de cuadrícula punteada -->
@@ -285,7 +356,7 @@
             <textarea id="inline-editor" class="hidden fixed z-40 bg-white dark:bg-slate-800 text-slate-900 dark:text-white border-2 border-indigo-500 rounded-lg shadow-xl px-2 py-1 text-center text-sm font-medium outline-none resize-none overflow-hidden" rows="2"></textarea>
 
             <!-- Barra de Búsqueda Flotante -->
-            <div id="search-modal" class="hidden absolute top-4 left-1/2 transform -translate-x-1/2 z-30 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl rounded-2xl p-2.5 flex items-center gap-2 w-80">
+            <div id="search-modal" class="hidden absolute top-4 left-1/2 transform -translate-x-1/2 z-30 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl rounded-2xl p-2.5 flex items-center gap-2 w-80 max-w-[calc(100vw-5rem)]">
                 <svg class="w-4 h-4 text-slate-400 shrink-0 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 <input type="text" id="input-search" placeholder="Buscar texto en nodos..." class="w-full text-xs bg-transparent outline-none text-slate-800 dark:text-slate-100">
                 <button id="btn-close-search" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 transition">
@@ -294,7 +365,7 @@
             </div>
 
             <!-- Botón flotante Presentación / Pantalla completa -->
-            <button id="btn-presentation" class="absolute bottom-4 right-4 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-2 rounded-xl shadow-md text-xs font-semibold flex items-center gap-2 transition" title="Modo presentación">
+            <button id="btn-presentation" class="absolute toolbar-btn bottom-4 right-4 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 py-2 rounded-xl shadow-md text-xs font-semibold flex items-center gap-2 transition" title="Modo presentación">
                 <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
                 <span class="hidden sm:inline">Pantalla Completa</span>
             </button>
@@ -308,10 +379,15 @@
         </main>
 
         <!-- PANEL DERECHO: PROPIEDADES -->
-        <aside id="right-panel" class="w-64 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col z-20 absolute lg:static inset-y-0 right-0 transform translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl lg:shadow-none">
+        <aside id="right-panel" class="w-64 max-w-[85vw] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col z-20 absolute lg:static inset-y-0 right-0 transform translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl lg:shadow-none">
             <div class="p-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Propiedades</h2>
-                <span id="prop-type-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">Nodo</span>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Propiedades</h2>
+                    <span id="prop-type-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">Nodo</span>
+                </div>
+                <button id="btn-close-right" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Cerrar panel">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
             </div>
 
             <div class="p-4 overflow-y-auto flex-1">
@@ -411,6 +487,82 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL DE AYUDA (PRIMEROS PASOS) ==================== -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[85dvh] flex flex-col">
+            <div class="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-800 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9.023a3.897 3.897 0 017.068-1.44 3.897 3.897 0 01-1.44 7.068M12 17.25v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div>
+                        <h3 id="help-title" class="text-base font-bold leading-tight">Cómo usar FlowStudio</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Los básicos en 1 minuto</p>
+                    </div>
+                </div>
+                <button id="btn-close-help" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Cerrar ayuda">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="overflow-y-auto p-5 space-y-5">
+                <!-- Paso 1: crear nodos -->
+                <section>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">1 · Crea nodos</h4>
+                    <ul class="text-sm text-slate-600 dark:text-slate-300 space-y-2">
+                        <li class="flex gap-2.5"><span class="text-indigo-500 shrink-0">●</span><span><b>Clic</b> en una forma del panel <b>Elementos</b> (izquierda) para añadirla al centro del lienzo, o arrástrala hasta donde quieras colocarla.</span></li>
+                        <li class="flex gap-2.5"><span class="text-indigo-500 shrink-0">●</span><span>En móvil: toca la forma y arrástrala con el dedo sobre el lienzo.</span></li>
+                    </ul>
+                </section>
+
+                <!-- Paso 2: conectar -->
+                <section>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">2 · Conecta y edita</h4>
+                    <ul class="text-sm text-slate-600 dark:text-slate-300 space-y-2">
+                        <li class="flex gap-2.5"><span class="text-indigo-500 shrink-0">●</span><span>Arrastra desde un <b>punto del borde</b> de un nodo hasta otro para crear una flecha.</span></li>
+                        <li class="flex gap-2.5"><span class="text-indigo-500 shrink-0">●</span><span><b>Doble clic</b> (o doble toque en móvil) sobre un nodo o una flecha para editar su texto al instante.</span></li>
+                        <li class="flex gap-2.5"><span class="text-indigo-500 shrink-0">●</span><span>Al seleccionar algo aparece el panel <b>Propiedades</b> (derecha) para cambiar color, tamaño o estilo.</span></li>
+                    </ul>
+                </section>
+
+                <!-- Paso 3: navegar el lienzo -->
+                <section>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">3 · Moverte por el lienzo</h4>
+                    <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-300">
+                        <div class="flex justify-between gap-3"><span>Desplazar vista</span><kbd class="kbd">Arrastrar fondo</kbd></div>
+                        <div class="flex justify-between gap-3"><span>Zoom</span><kbd class="kbd">Rueda / pellizco</kbd></div>
+                        <div class="flex justify-between gap-3"><span>Mover nodo</span><kbd class="kbd">Arrastrar nodo</kbd></div>
+                        <div class="flex justify-between gap-3"><span>Centrar diagrama</span><kbd class="kbd">Botón ajustar</kbd></div>
+                    </div>
+                </section>
+
+                <!-- Atajos -->
+                <section>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">Atajos útiles</h4>
+                    <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-300">
+                        <div class="flex justify-between gap-3"><span>Deshacer / Rehacer</span><kbd class="kbd">Ctrl+Z / Ctrl+Y</kbd></div>
+                        <div class="flex justify-between gap-3"><span>Buscar texto</span><kbd class="kbd">Ctrl+F</kbd></div>
+                        <div class="flex justify-between gap-3"><span>Duplicar selección</span><kbd class="kbd">Ctrl+D</kbd></div>
+                        <div class="flex justify-between gap-3"><span>Borrar selección</span><kbd class="kbd">Supr</kbd></div>
+                    </div>
+                </section>
+
+                <!-- Exportar -->
+                <section class="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3.5 text-sm text-slate-600 dark:text-slate-300">
+                    <b>Guarda tu trabajo:</b> en el menú <b>Archivo</b> (derecha) puedes exportar a PNG o SVG, y guardar o abrir diagramas en JSON. El botón <b>Pantalla Completa</b> activa el modo presentación.
+                </section>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 dark:border-slate-800 shrink-0 flex items-center justify-between gap-3">
+                <label class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">
+                    <input type="checkbox" id="help-dont-show" class="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    No mostrar esta ayuda al iniciar
+                </label>
+                <button id="btn-dismiss-help" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition">¡Entendido!</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== NOTIFICACIÓN TOAST ==================== -->
     <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-16 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2">
         <span id="toast-msg">Acción realizada</span>
@@ -459,6 +611,7 @@
                 snapToGrid: true,
                 gridSize: 20,
                 darkMode: false,
+                userThemeChoice: false, // true cuando el usuario elige el tema a mano
                 history: [],
                 historyIndex: -1,
                 // Interacciones activas
@@ -1371,13 +1524,107 @@
                 }
             });
 
-            // Zoom con rueda del ratón centrado en el cursor
+            // =========================================================================
+            // 8b. GESTOS MULTIPLATAFORMA (TÁCTIL / ROTACIÓN / LÁPIZ)
+            // =========================================================================
+            // PELLIZCO para zoom (dos dedos), PAN con dos dedos y
+            // DOBLE TOQUE para editar. Un solo dedo lo gestionan los
+            // pointerdown/move/up anteriores (el lienzo es touch-none).
+            let pinch = null;       // { d0, zoom0, cx, cy, pan0 }
+            let twoFingerPan = null; // { startX, startY, panX, panY }
+            let lastTap = null;     // { x, y, time, target }
+
+            function pinchDistance(t1, t2) {
+                return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+            }
+
+            svg.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 2) {
+                    // Arranca pellizco o pan a dos dedos: cancelar toda interaccion previa
+                    cancelActivePointers();
+                    const [t1, t2] = e.touches;
+                    const rect = svg.getBoundingClientRect();
+                    pinch = {
+                        d0: pinchDistance(t1, t2),
+                        zoom0: state.zoom,
+                        cx: (t1.clientX + t2.clientX) / 2 - rect.left,
+                        cy: (t1.clientY + t2.clientY) / 2 - rect.top,
+                        pan0: { x: state.pan.x, y: state.pan.y },
+                        panMid0: { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 }
+                    };
+                    twoFingerPan = { panX: state.pan.x, panY: state.pan.y };
+                    e.preventDefault();
+                } else if (e.touches.length === 1 && e.pointerType !== 'mouse') {
+                    // Registrar posible doble toque
+                    const t = e.changedTouches[0];
+                    if (lastTap && (Date.now() - lastTap.time) < 320 &&
+                        Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 30) {
+                        // Doble toque: editar como doble clic
+                        const nodeGroup = t.target.closest?.('.node-group');
+                        const edgeGroup = t.target.closest?.('.edge-group');
+                        if (nodeGroup) openInlineEditor('node', nodeGroup.getAttribute('data-node-id'));
+                        else if (edgeGroup) openInlineEditor('edge', edgeGroup.getAttribute('data-edge-id'));
+                        lastTap = null;
+                        e.preventDefault();
+                    } else {
+                        lastTap = { x: t.clientX, y: t.clientY, time: Date.now() };
+                    }
+                }
+            }, { passive: false });
+
+            svg.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 2 && pinch) {
+                    e.preventDefault();
+                    const [t1, t2] = e.touches;
+                    const rect = svg.getBoundingClientRect();
+                    const d = pinchDistance(t1, t2);
+                    if (pinch.d0 > 10) {
+                        // Zoom alrededor del punto medio del pellizco + pan del movimiento del centro
+                        const newZoom = Math.min(2.5, Math.max(0.3, pinch.zoom0 * (d / pinch.d0)));
+                        const mx = pinch.cx, my = pinch.cy;
+                        // Reconstruir pan manteniendo el punto (mx,my) fijo en el lienzo
+                        const px = mx - ((mx - pinch.pan0.x) / pinch.zoom0) * newZoom;
+                        const py = my - ((my - pinch.pan0.y) / pinch.zoom0) * newZoom;
+                        // Mover el centro del pellizco a su nueva posicion (pan a dos dedos)
+                        const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+                        const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+                        state.pan.x = px + (midX - mx);
+                        state.pan.y = py + (midY - my);
+                        state.zoom = newZoom;
+                        updateTransform();
+                    }
+                }
+            }, { passive: false });
+
+            svg.addEventListener('touchend', (e) => {
+                if (e.touches.length < 2) {
+                    pinch = null;
+                    twoFingerPan = null;
+                }
+            });
+
+            function cancelActivePointers() {
+                if (state.draggingNode) {
+                    if (state.draggingNode.moved) saveHistory();
+                    state.draggingNode = null;
+                }
+                state.connecting = null;
+                tempEdgeLayer.innerHTML = '';
+                state.isPanning = false;
+                canvasContainer.classList.add('canvas-cursor-grab');
+                canvasContainer.classList.remove('canvas-cursor-grabbing');
+                render();
+            }
+
+            // Zoom con rueda del ratón centrado en el cursor.
+            // En trackpads "precision" el pellizco llega como wheel + ctrlKey.
             canvasContainer.addEventListener('wheel', (e) => {
                 e.preventDefault();
                 const rect = svg.getBoundingClientRect();
                 const mouseX = e.clientX - rect.left;
                 const mouseY = e.clientY - rect.top;
-                const factor = e.deltaY < 0 ? 1.1 : 0.9;
+                // ctrlKey: gesto de pellizco del trackpad (deltas pequeños y continuos)
+                const factor = (e.deltaY < 0) ? (e.ctrlKey ? 1.03 : 1.1) : (e.ctrlKey ? 0.97 : 0.9);
                 const newZoom = Math.min(2.5, Math.max(0.3, state.zoom * factor));
 
                 state.pan.x = mouseX - ((mouseX - state.pan.x) / state.zoom) * newZoom;
@@ -1413,6 +1660,43 @@
                 if (!shape) return;
                 const pt = clientToCanvas(e.clientX, e.clientY);
                 addNode(shape, pt.x, pt.y);
+            });
+
+            // Arrastre de la paleta en TÁCTIL (dragstart HTML5 no funciona en móvil):
+            // se toca una forma, se arrastra sobre el lienzo y se suelta.
+            document.querySelectorAll('.palette-item').forEach(item => {
+                let touchDrag = null;
+                item.addEventListener('touchstart', (e) => {
+                    const t = e.touches[0];
+                    touchDrag = { shape: item.dataset.shape, x: t.clientX, y: t.clientY, moved: false };
+                }, { passive: true });
+                item.addEventListener('touchmove', (e) => {
+                    if (!touchDrag) return;
+                    const t = e.touches[0];
+                    if (Math.hypot(t.clientX - touchDrag.x, t.clientY - touchDrag.y) > 12) touchDrag.moved = true;
+                }, { passive: true });
+                item.addEventListener('touchend', (e) => {
+                    if (!touchDrag) return;
+                    if (touchDrag.moved) {
+                        // Soltar dentro del lienzo: crear el nodo donde acabó el dedo
+                        const t = e.changedTouches[0];
+                        const overCanvas = document.elementFromPoint(t.clientX, t.clientY)?.closest('#canvas-container');
+                        if (overCanvas) {
+                            const pt = clientToCanvas(t.clientX, t.clientY);
+                            addNode(touchDrag.shape, pt.x, pt.y);
+                            if (window.innerWidth < 1024) leftPanel.classList.add('-translate-x-full');
+                        }
+                    }
+                    touchDrag = null;
+                });
+            });
+
+            // Botones de cierre de paneles en móvil
+            document.getElementById('btn-close-left')?.addEventListener('click', () => {
+                leftPanel.classList.add('-translate-x-full');
+            });
+            document.getElementById('btn-close-right')?.addEventListener('click', () => {
+                rightPanel.classList.add('translate-x-full');
             });
 
             // =========================================================================
@@ -1626,6 +1910,7 @@
             // Toggle modo oscuro
             document.getElementById('btn-theme').addEventListener('click', () => {
                 state.darkMode = !state.darkMode;
+                state.userThemeChoice = true; // a partir de aqui, no sobreescribir el tema del sistema
                 document.documentElement.classList.toggle('dark', state.darkMode);
                 render();
             });
@@ -1671,8 +1956,75 @@
                     e.preventDefault();
                     searchModal.classList.remove('hidden');
                     inputSearch.focus();
+                } else if (e.key === 'Escape') {
+                    // Cerrar modales / paneles móviles / editor en línea
+                    searchModal.classList.add('hidden');
+                    exportDropdown.classList.add('hidden');
+                    helpModal.classList.add('hidden');
+                    if (window.innerWidth < 1024) {
+                        leftPanel.classList.add('-translate-x-full');
+                        rightPanel.classList.add('translate-x-full');
+                    }
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+                    // Duplicar nodo seleccionado
+                    e.preventDefault();
+                    duplicateSelectedNode();
+                } else if ((e.ctrlKey || e.metaKey) && (e.key === '?' || e.key === '/')) {
+                    // Atajo de ayuda: Ctrl+? (o Ctrl+/ en teclado sin Shift)
+                    e.preventDefault();
+                    openHelp();
                 }
             });
+
+            // =========================================================================
+            // 11b. MODAL DE AYUDA (PRIMEROS PASOS)
+            // =========================================================================
+            const helpModal = document.getElementById('help-modal');
+            const HELP_SEEN_KEY = 'flowstudio-help-seen-v1';
+
+            function openHelp() {
+                helpModal.classList.remove('hidden');
+                document.getElementById('btn-dismiss-help').focus();
+            }
+
+            function closeHelp() {
+                // Respeta la casilla "no mostrar al iniciar" para la proxima visita
+                if (document.getElementById('help-dont-show').checked) {
+                    try { localStorage.setItem(HELP_SEEN_KEY, 'dismissed'); } catch (err) { /* almacenamiento no disponible */ }
+                }
+                helpModal.classList.add('hidden');
+            }
+
+            document.getElementById('btn-help').addEventListener('click', openHelp);
+            document.getElementById('btn-close-help').addEventListener('click', closeHelp);
+            document.getElementById('btn-dismiss-help').addEventListener('click', closeHelp);
+            // Cerrar al hacer clic en el fondo oscurecido
+            helpModal.addEventListener('click', (e) => {
+                if (e.target === helpModal) closeHelp();
+            });
+
+            // Primera visita: mostrar la ayuda automaticamente
+            try {
+                if (!localStorage.getItem(HELP_SEEN_KEY)) openHelp();
+            } catch (err) { /* modo privado: no mostrar automaticamente */ }
+
+            // Bloquear el zoom por doble toque del navegador (interfiere con la edicion)
+            document.addEventListener('dblclick', (e) => {
+                if (e.target.closest('#canvas-container')) e.preventDefault();
+            }, { passive: false });
+
+            // Sincronizar el tema claro/oscuro del sistema al arrancar y al cambiar
+            const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+            function applySystemTheme() {
+                // Solo se aplica si el usuario no ha elegido un tema manualmente
+                if (!state.userThemeChoice) {
+                    state.darkMode = mediaQuery.matches;
+                    document.documentElement.classList.toggle('dark', state.darkMode);
+                    render();
+                }
+            }
+            mediaQuery.addEventListener('change', applySystemTheme);
+            applySystemTheme();
 
             // =========================================================================
             // 12. EXPORTACIÓN (PNG, SVG, JSON), PLANTILLAS Y UTILIDADES
